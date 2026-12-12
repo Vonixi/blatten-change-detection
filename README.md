@@ -118,7 +118,7 @@ accuracy 0.81), and cosine similarity (scaled, Otsu) reaches F1 0.45. The conclu
 - Caye Daudt, R., Le Saux, B., & Boulch, A. (2018). Fully convolutional siamese networks for change detection. *ICIP*, 4063–4067. https://doi.org/10.1109/ICIP.2018.8451652
 - Gupta, R., et al. (2019). xBD: A dataset for assessing building damage from satellite imagery. https://arxiv.org/abs/1911.09296
 - Otsu, N. (1979). A threshold selection method from gray-level histograms. *IEEE Transactions on Systems, Man, and Cybernetics, 9*(1), 62–66. https://doi.org/10.1109/TSMC.1979.4310076
-- Stewart, A. J., et al. (2022). TorchGeo: Deep learning with geospatial data. *SIGSPATIAL*, 1–12. https://doi.org/10.1145/3557915.3560953
+- Stewart, A. J., et al. (2025). TorchGeo: Deep learning with geospatial data. *ACM Transactions on Spatial Algorithms and Systems, 11*(4), 1–28. https://doi.org/10.1145/3707459
 - Wulf, H. (2026). *Spatial data analytics (SDS320)*. University of Zurich. https://hendrikwulf.github.io/sds320-jb/
 - Wulf, H. *Programming with spatial data (SDS210)*. University of Zurich. https://hendrikwulf.github.io/sds210-jb/
 - Zheng, Z., Ma, A., Zhang, L., & Zhong, Y. (2021). Change is everywhere: Single-temporal supervised object change detection in remote sensing imagery. *ICCV*, 15173–15182. https://doi.org/10.1109/ICCV48922.2021.01491
