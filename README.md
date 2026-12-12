@@ -123,7 +123,7 @@ accuracy 0.81), and cosine similarity (scaled, Otsu) reaches F1 0.45. The conclu
 - Wulf, H. *Programming with spatial data (SDS210)*. University of Zurich. https://hendrikwulf.github.io/sds210-jb/
 - Zheng, Z., Ma, A., Zhang, L., & Zhong, Y. (2021). Change is everywhere: Single-temporal supervised object change detection in remote sensing imagery. *ICCV*, 15173–15182. https://doi.org/10.1109/ICCV48922.2021.01491
 
-Further sources are listed at the end of the notebooks. Data: © swisstopo.
+Further sources are listed at the end of the notebooks. Data by swisstopo.
 
 ## AI statement
 
