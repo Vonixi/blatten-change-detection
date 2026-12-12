@@ -140,7 +140,7 @@ I used generative AI extensively during this project. The following statement do
 
 ChatGPT/Codex helped me write and debug parts of the initial land-cover segmentation workflow.
 
-I wrote substantial parts of the code myself, starting from workflows in the course notebooks and adapting them to my own data. I then used Claude to help refine, debug and extend my implementation for building change detection. When errors occurred, I provided error messages and relevant code for debugging assistance. I occasionally used inline code suggestions from GitHub Copilot in Visual Studio Code.
+I wrote substantial parts of the code myself, starting from workflows in the course notebooks and adapting them to my own data. I then used Claude Opus 5.5 to help refine, debug and extend my implementation for building change detection. When errors occurred, I provided error messages and relevant code for debugging assistance. I occasionally used inline code suggestions from GitHub Copilot in Visual Studio Code.
 
 Claude also helped me:
 
@@ -148,11 +148,14 @@ Claude also helped me:
 - Organise this README and identify relevant repository documentation based on materials from SDS210.
 - Find potentially relevant literature. However, I conducted most literature searches myself using catalogues such as swisscovery.
 
-AI assistance with notebook explanations and repository documentation was separate from its use for the report. I wrote the report myself and used AI and DeepL Translate only to translate individual sentences and refine the language, without generating substantive content or developing the argument.
+AI assistance with notebook explanations and repository documentation was separate from its use for the report. 
+
+
+I wrote the report myself and used Claude Opus 5.5 and DeepL Translate only to translate individual sentences and refine the language, without generating substantive content or developing the argument. I also used Claude to shorten the report to stay within the word limit. I critically evaluated all AI suggestions and made the final decisions on what to include in the report.
 
 ### What I did myself
 
-- Chose the topic, study area and data, and developed the research question.
+- Came up with the topic, study area and looked for data, and developed the research question.
 - Wrote substantial parts of the code and adapted the course workflows to my study area and data, using AI to help refine, debug and extend the implementation.
 - Read relevant scientific literature and course material to understand the methods, inform implementation decisions and distinguish existing approaches from adaptations made in this project.
 - Reviewed the code, interpreted the results and revised the accompanying text.
