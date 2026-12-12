@@ -1,16 +1,46 @@
 # Building change in Blatten after the ice-rock avalanche of 28 May 2025
 
-GeoAI change detection project for SDS320. A change detector is trained on SWISSIMAGE 2023 with
-swissTLM3D building footprints from the Lötschental, then applied to the swisstopo Rapid Mapping
-orthophotos of 19 May (pre-event) and 30 May 2025 (post-event) over Blatten.
+Project for SDS320 Spatial Data Analytics, University of Zurich, autumn 2026. Raphael Knecht
 
-**Main result:** 289 of the 377 pre-event buildings that swisstopo later removed from swissTLM3D are
-detected as changed, and 33 of 191 buildings still standing are wrongly flagged (building-level precision
-0.90, recall 0.77, F1 0.83; 0.81 ± 0.02 over three training seeds). The pixel-wise RGB-difference baseline from the course reaches a building F1 of 0.22.
+On 28 May 2025 an ice-rock avalanche buried most of the village of Blatten (Lötschental, Switzerland). This project
+trains a change detection model on neighbouring villages and uses it to find the buildings that were lost.
+
+**Research question:** How well can a change detector trained only on single-date building labels identify the
+buildings destroyed by the avalanche, using the swisstopo orthophotos of 19 and 30 May 2025?
+
+**Main result:** The model finds 289 of 377 removed buildings and wrongly flags 33 of 191 standing ones
+(F1 0.83, balanced accuracy 0.80). A simple comparison with cosine similarity reaches F1 0.46 and balanced
+accuracy 0.60.
+
+**[Open the interactive map](https://vonixi.github.io/blatten-change-detection/)** with a slider between 19 and 30 May 2025.
 
 ![Pre-event buildings assessed by the model](outputs/figures/03_building_assessment.png)
 
----
+## Data
+
+All data are open data from the Federal Office of Topography swisstopo, read through the
+[STAC API](https://data.geo.admin.ch/api/stac/v1).
+
+| Data | Used for |
+|---|---|
+| SWISSIMAGE 10 cm, 2023 (`ch.swisstopo.swissimage-dop10`) | training images |
+| swissTLM3D buildings, release 2025-03 (`ch.swisstopo.swisstlm3d`) | training labels and buildings before the event |
+| swissTLM3D buildings, release 2026-02 | reference after the event |
+| Rapid Mapping orthophotos, 19 and 30 May 2025 (`ch.swisstopo.spezialbefliegungen`) | images before and after the event |
+
+All images are averaged to 0.5 m (EPSG:2056). 72% of the Blatten area has data on both May dates.
+
+## Method
+
+1. **Training pairs.** There is only one image date with building labels. Following Zheng et al. (2021), two images of
+   different places are used as "before" and "after". A pixel is change if it is a building in only one of them.
+   Pairs of the same place with changed colours teach the model to ignore light and small shifts.
+2. **Model.** FC-Siam-diff (Caye Daudt et al. 2018) with a pretrained ResNet18, trained with TorchGeo as in
+   [L10, Training your own model](https://hendrikwulf.github.io/sds320-jb/book/lessons/l10/training-a-change-detector).
+3. **Split by village.** Training: Ferden, Kippel, Lauchernalp (380 chips). Validation: Wiler (40). Test: Fafleralp (56).
+   Blatten is never used for training or for choosing the threshold (0.02).
+4. **Evaluation.** A building counts as *removed* if less than 20% of it is still mapped in the 2026 release, and as
+   *detected* if at least 50% of it is flagged by the model.
 
 ## Repository structure
 
@@ -18,243 +48,127 @@ detected as changed, and 33 of 191 buildings still standing are wrongly flagged 
 blatten-change-detection/
 ├── README.md
 ├── environment.yml          conda environment (sds320-env)
-├── requirements-lock.txt    full list of package versions the workflow was run with
-├── notebooks/
-│   ├── 01_data_swissimage_tlm_rapidmapping.ipynb
-│   ├── 02_train_change_detector.ipynb
-│   ├── 03_blatten_change_map.ipynb
-│   ├── 04_interactive_map.ipynb
-│   └── train_on_colab.ipynb
-├── data/                    not in the repository; re-created by notebook 1
-│   ├── raw/                 swissTLM3D building footprints (subset)
-│   ├── processed/           imagery subsets and building masks on the 0.5 m grid
-│   └── chips/               256 × 256 image/mask chips for training
+├── requirements-lock.txt    all package versions used
+├── notebooks/               run in the order of their numbers
+├── data/                    not in the repository, created by notebook 1
 └── outputs/
-    ├── figures/             all figures used in the notebooks
-    ├── results/             change rasters, GIS exports, evaluation tables, interactive map
+    ├── figures/             figures from the notebooks
+    ├── results/             change map, GIS files, evaluation tables, interactive map
     └── runs/                training logs, results table, selected model
 ```
 
-## Setup
-
-The environment is defined in `environment.yml`:
+## How to run
 
 ```bash
 conda env create --file environment.yml
 conda activate sds320-env
 ```
 
-On an Intel Mac, prefix the first command with `SYSTEM_VERSION_COMPAT=0`. Otherwise pip may not find the
-binary wheels of `pyproj` and `pyogrio` and tries to build them from source. The pins exist because
-torch 2.2.2 is the last release for Intel Macs, and it needs `numpy<2`. On Apple Silicon or Linux with a GPU,
-newer versions work and training is much faster. The training notebook picks CUDA, then Apple MPS, then CPU.
-`requirements-lock.txt` lists every package version of the environment the notebooks were run with.
+On an Intel Mac, put `SYSTEM_VERSION_COMPAT=0` in front of the first command. Otherwise pip may not find `pyproj` and
+`pyogrio`. torch 2.2.2 is the last version for Intel Macs and needs `numpy<2`.
 
 In VS Code or Jupyter, select the kernel **Python (sds320-env)**. Internet access is needed for notebook 1
 (swisstopo STAC API) and for the basemaps of the interactive map.
 
-## How to run
-
-| Notebook | What it does | Course pages followed | Run time |
+| Notebook | Content | Course pages | Time |
 |---|---|---|---|
-| `01_data_swissimage_tlm_rapidmapping.ipynb` | STAC access to SWISSIMAGE 2023, swissTLM3D and Rapid Mapping, footprint masks, chips, spatial split, comparability checks | L02 data access, L04 masks and chips, L06 quality control and splits, L10 page 2 | ~6 min (CPU) |
-| `02_train_change_detector.ipynb` | Trains FC-Siam-diff with TorchGeo `ChangeDetection`, tunes the threshold on validation, tests once | L10 page 8 | ~15 min per seed on a Colab T4; hours on a CPU |
-| `train_on_colab.ipynb` | Runs notebooks 1 and 2 on a Colab GPU, once per seed, selects the seed by validation F1, downloads `colab_runs.zip` | L10 page 8, "repeat with a few seeds" | ~50 min for 3 seeds |
-| `03_blatten_change_map.ipynb` | Tiled inference on the Rapid Mapping pair, validation against swissTLM3D 2026-02, baseline, GIS export, spot-checks | L10 pages 5, 7 and 9 | ~5 min (CPU) |
-| `04_interactive_map.ipynb` | Folium web map: slider between 19 and 30 May, detected change, assessed buildings with tooltips | SDS210 L08 *Going Interactive* + `SideBySideLayers` | ~2 min (CPU) |
+| `01_data_swissimage_tlm_rapidmapping` | download, building masks, chips, split, check of the image pair | [L02](https://hendrikwulf.github.io/sds320-jb/book/lessons/l02/remote-sensing-data), L04 [masks](https://hendrikwulf.github.io/sds320-jb/book/lessons/l04/vector-to-raster-masks), [chips](https://hendrikwulf.github.io/sds320-jb/book/lessons/l04/tiling-and-image-chips) and [splits](https://hendrikwulf.github.io/sds320-jb/book/lessons/l04/quality-control-and-splits), [L10](https://hendrikwulf.github.io/sds320-jb/book/lessons/l10/change-types-and-challenges) | ~6 min |
+| `02_train_change_detector` | training, test, threshold | [L10](https://hendrikwulf.github.io/sds320-jb/book/lessons/l10/training-a-change-detector) | hours on a CPU |
+| `train_on_colab` | runs 01 and 02 on a Colab GPU with three seeds | [L10](https://hendrikwulf.github.io/sds320-jb/book/lessons/l10/training-a-change-detector) | ~50 min |
+| `03_blatten_change_map` | change map for Blatten, evaluation, test of the 50% rule, GIS export | L10 [ChangeStar](https://hendrikwulf.github.io/sds320-jb/book/lessons/l10/changestar-workflow), [thresholds](https://hendrikwulf.github.io/sds320-jb/book/lessons/l10/thresholds-model-variants-and-exports) and [project transfer](https://hendrikwulf.github.io/sds320-jb/book/lessons/l10/project-transfer) | ~5 min |
+| `04_interactive_map` | web map with a slider | [SDS210 L08](https://hendrikwulf.github.io/sds210-jb/book/l08-visualization/interactive-maps) | ~2 min |
+| `05_cosine_similarity_baseline` | comparison with cosine similarity | [SDS210 Practical L9](https://hendrikwulf.github.io/sds210-jb/book/l09-raster-data/practical-l9) | ~5 min |
 
-Run the notebooks in this order. Each one reads only files written by the previous ones, and its
-settings are in one cell at the top.
+The selected model is included, so notebooks 3 to 5 run without training once notebook 1 has created the data.
 
-The `data/` folder is not part of the repository. Run notebook 1 first to download and prepare it. The
-selected model checkpoint is included, so notebooks 3 and 4 can be run without retraining once the data
-exist.
+## Results
 
-**Training on Colab.** The model in `outputs/runs/` was trained with `train_on_colab.ipynb`. Upload it at
-colab.research.google.com (*File → Upload notebook*), choose *Runtime → Change runtime type → T4 GPU*,
-then *Run all*. Notebooks 1 and 2 are stored inside it, so nothing else needs uploading. Unzip the
-downloaded `colab_runs.zip` into the project root.
+| Method (19 May → 30 May) | Removed found | Standing flagged | F1 | Balanced accuracy | AUC |
+|---|---:|---:|---:|---:|---:|
+| **FC-Siam-diff** | 289 / 377 | 33 / 191 | **0.83** | **0.80** | **0.86** |
+| Cosine similarity, scaled, Otsu | 121 / 377 | 25 / 191 | 0.46 | 0.60 | 0.57 |
+| RGB difference, Otsu | 52 / 377 | 36 / 191 | 0.22 | 0.47 | 0.35 |
+| Flag every building | 377 / 377 | 191 / 191 | 0.80 | 0.50 | 0.50 |
 
-### Outputs
+- **F1 alone is misleading.** Two thirds of the buildings were removed, so flagging all of them already gives 0.80.
+- **The 50% rule is not critical.** With cut-offs from 10% to 60%, F1 stays at 0.82–0.84 (notebook 3).
+- **Three training seeds** give a building F1 of 0.81 ± 0.02.
+- **With SWISSIMAGE 2023 as the "before" image** F1 is 0.88, because it has no snow and looks like the training data.
+- **Per pixel, F1 is only 0.44.** About 80% of the false-alarm area is away from any building: on debris, in the lake and on
+  melting snow.
+- **On the test area (Fafleralp, synthetic pairs)** pixel F1 is 0.75 for the selected model.
 
-- `outputs/runs/`: training logs, `results.csv` (one row per experiment, with validation and test scores),
-  `selected_model.json` (the checkpoint, threshold and normalization that notebook 3 uses), the selected
-  checkpoint, and `seed_notebooks/` (the executed training notebook of every run, including the first CPU run).
-- `outputs/results/`:
-  - `change_map.tif`: binary change raster (EPSG:2056, 0.5 m). The probability raster
-    `change_probability.tif` (47 MB) is re-created by notebook 3 and is not in the repository.
-  - `change_polygons.gpkg`: change polygons of at least 10 m².
-  - `buildings_pre_event_assessed.gpkg`: every pre-event footprint with the share the model flagged and the
-    reference label. This is the most useful product for a damage inventory.
-  - `evaluation_*.csv`: evaluation tables of the selected model; `seeds/` holds the same tables for every seed.
-  - `blatten_interactive_map.html`: the interactive slider map (about 11 MB). The imagery tiles are stored
-    inside the file, so it opens offline in any browser; only the swisstopo basemaps need internet.
-- `outputs/figures/`: all figures used in the notebooks.
-
----
-
-## Method
-
-This project follows the TorchGeo `ChangeDetection` task from L10 in the course website, FC-Siam-diff with a pretrained ResNet18, Dice
-loss, a Lightning `Trainer` with checkpointing and early stopping on validation F1, threshold tuning on
-validation, and a single test.
-
-The main difference is the training data. For the Lötschental there is one date (SWISSIMAGE 2023) with building labels (swissTLM3D). The
-pretrained model of pages 5–7 in L10 of the course website, ChangeStar, was built for this situation, and its single-temporal supervision (STAR, Zheng et al. 2021) is the idea used here:
-
-- **STAR pairs:** two different chips are used as "before" and "after", and the change label is
-  `mask_i XOR mask_j`.
-- **Same-place pairs:** a chip is paired with a radiometrically distorted copy of itself, shifted by up to
-  1 m. These pairs contain no change and teach the model to ignore illumination and small misalignment
-  (page 2).
-
-The labels are exact by construction, and Blatten is never used for training, model selection or threshold choice.
-
-## Project plan (L10 page 9)
-
-**Change type and output.** The change is buildings destroyed or buried by the ice-rock avalanche and the
-lake behind the debris dam. The outputs are a binary change raster, change polygons, and every pre-event
-footprint (swissTLM3D 2025-03) with the share of its area the model flags. A building counts as
-*changed* if at least 50% of its footprint is flagged.
-
-**Dates and comparability.** Pre: Rapid Mapping quick orthophoto of 19 May 2025. Post: Rapid Mapping
-orthophoto of 30 May 2025, two days after the collapse. Both are resampled to 0.5 m in EPSG:2056 with
-average resampling.
-
-| Check | Result |
-|---|---|
-| Co-registration (phase correlation), 19 vs 30 May | 0.10 m |
-| Co-registration, SWISSIMAGE 2023 vs 19 May | 0.79 m |
-| Co-registration, SWISSIMAGE 2023 vs 30 May | 0.11 m |
-| Valid on both dates | 72% of the Blatten area (the 19 May mosaic has gaps) |
-
-The two dates differ in colour and illumination, and the 19 May image still shows snow patches on the
-shaded slopes. SWISSIMAGE 2023 is evaluated as an alternative pre-event image.
-
-**Method.** FC-Siam-diff (ResNet18, ImageNet weights, 14.3 M parameters), trained as described above:
-up to 80 epochs of 512 random pairs, early stopping after 15 epochs without improvement, three seeds.
-
-| Area | Use | Labels |
-|---|---|---|
-| Ferden, Kippel, Lauchernalp | training (380 chips) | swissTLM3D 2025-03 |
-| Wiler | validation (40 chips) | swissTLM3D 2025-03 |
-| Fafleralp | test (56 chips) | swissTLM3D 2025-03 |
-| Blatten | event, never used for training or selection | — |
-
-Release 2025-03 is used because all its footprints in the valley carry revision year 2023, the year of the
-imagery.
-
-**Threshold strategy.** The seed and the threshold are chosen once, by F1 on the validation pairs (seed 0,
-threshold 0.02), and are not changed for Blatten. The validation F1 curve is flat (0.78–0.79 for every
-threshold), so the choice matters little. The Otsu-thresholded RGB difference serves as the baseline.
-
-**Validation.**
-
-- **Test area (Fafleralp), synthetic pairs:**
-
-  | Run | Validation F1 | Test F1 | Test IoU |
-  |---|---:|---:|---:|
-  | First run, laptop CPU (30 epochs × 256 pairs, seed 0) | 0.757 | 0.66 | 0.49 |
-  | Colab GPU, seed 0 (selected) | 0.786 | 0.75 | 0.60 |
-  | Colab GPU, seeds 0–2 (mean ± std) | 0.781 ± 0.006 | 0.73 ± 0.03 | 0.57 ± 0.04 |
-- **Blatten, real event:** the reference comes from swissTLM3D 2026-02, which swisstopo updated after the
-  event. A pre-event footprint counts as *removed* if less than 20% of it is still mapped. This gives 377
-  removed and 191 standing buildings that are fully covered by both images.
-- **Spot-checks:** four zooms (village core, lake, Ried, Weissenried).
-
----
-
-## Results on Blatten
-
-| T1 (pre-event image) | Pixel F1 | Pixel IoU | Removed buildings detected | Standing buildings flagged | Building precision | Building recall | Building F1 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Rapid Mapping 19 May 2025 (main result) | 0.44 | 0.28 | 289 / 377 | 33 / 191 | 0.90 | 0.77 | **0.83** |
-| SWISSIMAGE 2023 | 0.66 | 0.49 | 300 / 377 | 6 / 191 | 0.98 | 0.80 | **0.88** |
-| Baseline: RGB difference + Otsu (19 May) | 0.01 | 0.00 | — | — | — | — | 0.22 |
-
-Selected model (seed 0). Over the three seeds, building F1 is 0.81 ± 0.02 with the 19 May image
-(0.83 / 0.79 / 0.80) and 0.86 ± 0.02 with SWISSIMAGE 2023; the first CPU run reached 0.82 and 0.87.
-
-- **The building level answers the project question.** Most standing buildings have nothing flagged at all.
-- **Longer training helped on the test area, not on Blatten.** Test F1 rose from 0.66 to 0.73 ± 0.03, but
-  building F1 on Blatten stayed at about 0.81–0.83. Blatten's errors come from surfaces that the training
-  pairs never contain, and more epochs on the same pairs cannot teach those.
-- **Pixel precision is low (0.31).** About 80% of the false-alarm area lies away from any building, on
-  surfaces the synthetic training pairs never contained:
-  - the boulders and lobes of the debris field;
-  - objects and turbid patches in the lake;
-  - melting snow in the forest on the east slope, about 19,000 m² in the south-east corner alone. The
-    GPU-trained model flags more of it than the first CPU run (about 8,000 m²).
-- **SWISSIMAGE 2023 as T1 works better.** It lies in the model's training domain and has no snow, and
-  building change before the event was rare. The 19 May pair stays the main result because it is the true
-  "just before" image.
-- **The baseline flags about 40% of the valid area.** It measures "something looks different", not "a
-  building changed".
-
----
+**Image version:** swisstopo replaced the 19 May image on 30 November 2026. The results above use the version downloaded on
+20 November. With the new version, the model finds 291 of 377 removed buildings and wrongly flags 28 of 191 (F1 0.84, balanced
+accuracy 0.81), and cosine similarity (scaled, Otsu) reaches F1 0.45. The conclusions stay the same.
 
 ## Limitations
 
-- **Synthetic training pairs.** No training pair shows debris, mud, water or snow melt, so these surfaces
-  produce false alarms. Flooded houses whose roofs are still visible are often not flagged (correct for the
-  image), although swissTLM3D later removed them.
-- **The reference is independent but not ground truth.** swissTLM3D 2026-02 reflects mapping until about
-  autumn 2025. A house demolished after 30 May counts as "removed", and a damaged house that is still
-  mapped counts as "standing".
-- **Training length is no longer the limit.** With up to 80 epochs on a GPU, early stopping ended all
-  three runs (after 69, 69 and 45 epochs); in the selected run the validation F1 levels off at about 0.78
-  from epoch 30 on. Further gains would need better training pairs, for example real no-change pairs
-  between SWISSIMAGE 2023 and an earlier SWISSIMAGE flight (swisstopo's web service has an older mosaic
-  over Blatten), which would teach the model to ignore genuine differences between flights.
-- **Coverage.** The 19 May mosaic covers only 72% of the area. The 17 buildings not fully covered are left
-  out of the evaluation.
-- **Small test area.** Fafleralp has few buildings (0.7% building pixels), so its test score is noisy.
-
----
-
-## Data sources
-
-All data are open data from the Federal Office of Topography swisstopo, accessed through the STAC API
-(<https://data.geo.admin.ch/api/stac/v1>):
-
-- SWISSIMAGE 10 cm, flight year 2023 (`ch.swisstopo.swissimage-dop10`)
-- swissTLM3D, releases 2025-03 and 2026-02, building footprints (`ch.swisstopo.swisstlm3d`)
-- Rapid Mapping orthophotos of 19 and 30 May 2025 (`ch.swisstopo.spezialbefliegungen`)
-- Basemaps of the interactive map: swisstopo WMTS (national map grey, SWISSIMAGE)
+- No training pair shows debris, mud, water or melting snow.
+- Most missed buildings are small (59 of 88 are below 40 m²). Houses at the edge of the lake with visible roofs are also
+  missed, although they count as destroyed on the Joint Damage Scale (Gupta et al. 2019). Other flooded houses are still
+  mapped in 2026 and count as standing.
+- The reference was revised in October 2025. Houses demolished after 30 May count as removed, damaged houses that are
+  still mapped count as standing.
+- 17 buildings at the edge of the 19 May image are left out.
+- The test area has few buildings, so its score is uncertain.
 
 ## References
 
-- Daudt, R. C., Le Saux, B., & Boulch, A. (2018). Fully convolutional siamese networks for change
-  detection. *IEEE International Conference on Image Processing (ICIP)*, 4063–4067.
-- Daudt, R. C., Le Saux, B., Boulch, A., & Gousseau, Y. (2018). Urban change detection for multispectral
-  earth observation using convolutional neural networks. *IEEE International Geoscience and Remote
-  Sensing Symposium (IGARSS)*, 2115–2118.
-- Stewart, A. J., Robinson, C., Corley, I. A., Ortiz, A., Lavista Ferres, J. M., & Banerjee, A. (2022).
-  TorchGeo: Deep learning with geospatial data. *Proceedings of the 30th International Conference on
-  Advances in Geographic Information Systems (SIGSPATIAL)*.
-- Zheng, Z., Ma, A., Zhang, L., & Zhong, Y. (2021). Change is everywhere: Single-temporal supervised
-  object change detection in remote sensing imagery. *IEEE/CVF International Conference on Computer
-  Vision (ICCV)*, 15193–15202.
-- Zheng, Z., Ermon, S., Kim, D., Zhang, L., & Zhong, Y. (2024). Changen2: Multi-temporal remote sensing
-  generative change foundation model. *IEEE Transactions on Pattern Analysis and Machine Intelligence*.
-- SDS320 lecture material (L02–L10) and the SDS210 course book.
+- Caye Daudt, R., Le Saux, B., & Boulch, A. (2018). Fully convolutional siamese networks for change detection. *ICIP*, 4063–4067. https://doi.org/10.1109/ICIP.2018.8451652
+- Gupta, R., et al. (2019). xBD: A dataset for assessing building damage from satellite imagery. https://arxiv.org/abs/1911.09296
+- Otsu, N. (1979). A threshold selection method from gray-level histograms. *IEEE Transactions on Systems, Man, and Cybernetics, 9*(1), 62–66. https://doi.org/10.1109/TSMC.1979.4310076
+- Stewart, A. J., et al. (2022). TorchGeo: Deep learning with geospatial data. *SIGSPATIAL*, 1–12. https://doi.org/10.1145/3557915.3560953
+- Wulf, H. (2026). *Spatial data analytics (SDS320)*. University of Zurich. https://hendrikwulf.github.io/sds320-jb/
+- Wulf, H. *Programming with spatial data (SDS210)*. University of Zurich. https://hendrikwulf.github.io/sds210-jb/
+- Zheng, Z., Ma, A., Zhang, L., & Zhong, Y. (2021). Change is everywhere: Single-temporal supervised object change detection in remote sensing imagery. *ICCV*, 15173–15182. https://doi.org/10.1109/ICCV48922.2021.01491
 
----
+Further sources are listed at the end of the notebooks. Data: © swisstopo.
 
 ## AI statement
 
-Generative AI (Claude, Anthropic) was used as an assistant for the technical implementation of this
-project, mainly for:
+I used generative AI extensively during this project. The following statement documents this use with reference to the SDS320 [guidelines on AI use](https://hendrikwulf.github.io/sds320-jb/book/course/ai-integrity).
 
-- **Coding:** help with writing, restructuring and debugging the Python code in the notebooks.
-- **Troubleshooting:** help with error messages, package versions and the conda environment.
-- **Documentation:** Language editing and structuring of the README.
+### Tools
 
-AI suggestions were reviewed, tested and adapted before they were used. The methodological framework
-follows the course material and the literature listed above.
+- Claude Opus 5.5 (Anthropic), accessed through Claude Code
+- GPT-6 Astra (OpenAI), accessed through ChatGPT/Codex
+- GitHub Copilot, used occasionally for inline code suggestions in Visual Studio Code.
+- DeepL Translate, for translating individual sentences.
 
-The analysis, interpretation of results, discussion and conclusions primarily (see statement about coding
-above) reflect my own understanding. They were developed based on the knowledge acquired during the
-lectures (also in other courses) and on independent literature research. All external scientific sources
-consulted in preparing this report are acknowledged and listed in the references. I take full
-responsibility for the accuracy, integrity and final content of this report.
+### What AI was used for
+
+ChatGPT/Codex helped me write and debug parts of the initial land-cover segmentation workflow.
+
+I wrote substantial parts of the code myself, starting from workflows in the course notebooks and adapting them to my own data. I then used Claude to help refine, debug and extend my implementation for building change detection. When errors occurred, I provided error messages and relevant code for debugging assistance. I occasionally used inline code suggestions from GitHub Copilot in Visual Studio Code.
+
+Claude also helped me:
+
+- Improve the structure of the Jupyter notebooks and formulate explanatory text between code cells.
+- Organise this README and identify relevant repository documentation based on materials from SDS210.
+- Find potentially relevant literature. However, I conducted most literature searches myself using catalogues such as swisscovery.
+
+AI assistance with notebook explanations and repository documentation was separate from its use for the report. I wrote the report myself and used AI and DeepL Translate only to translate individual sentences and refine the language, without generating substantive content or developing the argument.
+
+### What I did myself
+
+- Chose the topic, study area and data, and developed the research question.
+- Wrote substantial parts of the code and adapted the course workflows to my study area and data, using AI to help refine, debug and extend the implementation.
+- Read relevant scientific literature and course material to understand the methods, inform implementation decisions and distinguish existing approaches from adaptations made in this project.
+- Reviewed the code, interpreted the results and revised the accompanying text.
+
+### How the results were checked
+
+- Blatten was excluded from both training and threshold selection.
+- The results were compared with an independent reference dataset (swissTLM3D 2026-02) and with simple baselines.
+- Notebooks 1, 3, 4 and 5 were rerun from a clean copy of the repository. This revealed that swisstopo had replaced one input image, as described in the Results section.
+
+These checks helped assess the workflow and its reproducibility, but do not guarantee that all errors were identified.
+
+### Reflection and responsibility
+
+I critically evaluated AI suggestions to the best of my knowledge. AI assistance enabled me to implement parts of the project that would have been difficult to complete independently within the available time. Writing and adapting the code myself, then reviewing AI suggestions, helped me understand the workflow. However, for components where I relied more heavily on generated code, I gained less practice implementing them independently from scratch.
+
+I also recognise that generative AI has an environmental cost, including energy consumption. I did not quantify the footprint of my use.
+
+I can explain the method, code and results, and I take full responsibility for the content of this repository and the report.
